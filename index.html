@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CIVDEX-80 // MUNICIPAL LIVABILITY TERMINAL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#020b04; --bg2:#04150a;
+  --fg:#33ff66; --fg-dim:#1d9c44; --fg-faint:#0e5c28;
+  --hi:#b8ffce; --warn:#ffd24d; --bad:#ff5c5c;
+  --glow:0 0 6px rgba(51,255,102,.55);
+}
+body.amber{
+  --bg:#0b0702; --bg2:#160d03;
+  --fg:#ffb000; --fg-dim:#a87410; --fg-faint:#5c4008;
+  --hi:#ffe2a8; --warn:#7ddfff; --bad:#ff5c5c;
+  --glow:0 0 6px rgba(255,176,0,.55);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:#000; color:var(--fg);
+  font-family:'VT323','Courier New',monospace;
+  font-size:19px; line-height:1.25;
+  display:flex; align-items:stretch; justify-content:center;
+  overflow:hidden;
+}
+#crt{
+  position:relative; width:100%; max-width:1180px; height:100vh;
+  background:radial-gradient(ellipse at center, var(--bg2) 0%, var(--bg) 75%, #000 100%);
+  display:flex; flex-direction:column;
+  padding:10px 18px 6px;
+  text-shadow:var(--glow);
+}
+#crt::before{ /* scanlines */
+  content:""; position:absolute; inset:0; pointer-events:none; z-index:50;
+  background:repeating-linear-gradient(0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,.22) 3px, rgba(0,0,0,0) 4px);
+}
+#crt::after{ /* vignette + curvature hint */
+  content:""; position:absolute; inset:0; pointer-events:none; z-index:51;
+  background:radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.5) 100%);
+  border-radius:18px;
+}
+@keyframes flicker{0%{opacity:1}97%{opacity:1}98%{opacity:.92}100%{opacity:1}}
+#crt{animation:flicker 4s infinite}
+pre{font-family:inherit}
+a,.link{color:var(--hi);cursor:pointer;text-decoration:none}
+.link:hover{background:var(--fg);color:var(--bg)}
+.dim{color:var(--fg-dim)} .faint{color:var(--fg-faint)} .hi{color:var(--hi)}
+.warn{color:var(--warn)} .bad{color:var(--bad)}
+.inv{background:var(--fg);color:var(--bg);text-shadow:none;padding:0 4px}
+
+#logo{white-space:pre;font-size:13px;line-height:1.05;color:var(--hi);text-align:center}
+#statusbar{display:flex;justify-content:space-between;border-top:1px solid var(--fg-faint);
+  border-bottom:1px solid var(--fg-faint);padding:1px 4px;font-size:17px;color:var(--fg-dim)}
+#navbar{display:flex;gap:14px;flex-wrap:wrap;padding:3px 4px;border-bottom:1px double var(--fg-dim)}
+.navitem{cursor:pointer;padding:0 4px}
+.navitem.active{background:var(--fg);color:var(--bg);text-shadow:none}
+.navitem:hover{color:var(--hi)}
+
+#screen{flex:1;overflow-y:auto;padding:8px 4px 12px;scrollbar-width:thin;scrollbar-color:var(--fg-dim) transparent}
+#screen::-webkit-scrollbar{width:8px}
+#screen::-webkit-scrollbar-thumb{background:var(--fg-faint)}
+
+#cmdline{display:flex;border-top:1px double var(--fg-dim);padding:4px;align-items:center;gap:6px}
+#cmdline .prompt{color:var(--hi)}
+#cmd{flex:1;background:transparent;border:none;outline:none;color:var(--fg);
+  font:inherit;text-shadow:var(--glow);caret-color:transparent}
+#cursor{display:inline-block;width:10px;height:18px;background:var(--fg);
+  animation:blink 1s steps(1) infinite;margin-left:-6px;position:relative}
+@keyframes blink{50%{opacity:0}}
+#cmdlog{font-size:16px;color:var(--fg-dim);padding:0 4px;min-height:20px}
+
+table{border-collapse:collapse;width:100%}
+th{color:var(--hi);text-align:left;border-bottom:1px solid var(--fg-faint);cursor:pointer;
+  padding:0 6px;white-space:nowrap;user-select:none}
+th:hover{background:var(--fg-faint)}
+td{padding:0 6px;white-space:nowrap}
+tr.row{cursor:pointer}
+tr.row:hover{background:var(--fg-faint)}
+tr.row:hover td{color:var(--hi)}
+.num{text-align:right}
+
+.btn{display:inline-block;border:1px solid var(--fg-dim);padding:0 8px;cursor:pointer;
+  color:var(--fg);user-select:none}
+.btn:hover{background:var(--fg);color:var(--bg);text-shadow:none}
+input[type=text].field{background:transparent;border:1px solid var(--fg-dim);color:var(--fg);
+  font:inherit;padding:0 6px;outline:none;text-shadow:var(--glow)}
+.box{border:1px solid var(--fg-faint);padding:8px 12px;margin:8px 0}
+.boxtitle{margin:-17px 0 4px 6px;display:inline-block;background:var(--bg);padding:0 8px;color:var(--hi)}
+h2.screenhead{font-size:21px;color:var(--hi);margin-bottom:6px}
+h2.screenhead::before{content:"■ "}
+.bar{letter-spacing:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+.prefrow{display:flex;align-items:center;gap:10px;margin:4px 0;flex-wrap:wrap}
+.preflabel{width:230px;color:var(--hi)}
+.prefopt{border:1px solid var(--fg-faint);padding:0 8px;cursor:pointer;color:var(--fg-dim)}
+.prefopt.sel{background:var(--fg);color:var(--bg);text-shadow:none}
+.prefopt:hover{color:var(--hi)}
+.prefopt.sel:hover{color:var(--bg)}
+#bootscreen{position:absolute;inset:0;background:var(--bg);z-index:60;padding:40px 60px;
+  font-size:20px;white-space:pre-wrap}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="crt">
+<div id="bootscreen"></div>
+
+<div id="logo">
+ ██████╗██╗██╗   ██╗██████╗ ███████╗██╗  ██╗      █████╗  ██████╗
+██╔════╝██║██║   ██║██╔══██╗██╔════╝╚██╗██╔╝     ██╔══██╗██╔═████╗
+██║     ██║██║   ██║██║  ██║█████╗   ╚███╔╝█████╗╚█████╔╝██║██╔██║
+██║     ██║╚██╗ ██╔╝██║  ██║██╔══╝   ██╔██╗╚════╝██╔══██╗████╔╝██║
+╚██████╗██║ ╚████╔╝ ██████╔╝███████╗██╔╝ ██╗     ╚█████╔╝╚██████╔╝
+ ╚═════╝╚═╝  ╚═══╝  ╚═════╝ ╚══════╝╚═╝  ╚═╝      ╚════╝  ╚═════╝
+        M U N I C I P A L   L I V A B I L I T Y   T E R M I N A L
+</div>
+
+<div id="statusbar">
+  <span id="st-left"></span>
+  <span id="st-mid"></span>
+  <span id="st-right"></span>
+</div>
+
+<div id="navbar">
+  <span class="navitem" data-screen="rank">[1] RANKINGS</span>
+  <span class="navitem" data-screen="city">[2] CITY FILE</span>
+  <span class="navitem" data-screen="weights">[3] WEIGHTS</span>
+  <span class="navitem" data-screen="prefs">[4] POLICY PREFS</span>
+  <span class="navitem" data-screen="notes">[5] DATA NOTES</span>
+  <span class="navitem" data-screen="help">[6] HELP</span>
+  <span class="navitem" id="themetoggle" style="margin-left:auto">[T] PHOSPHOR</span>
+</div>
+
+<div id="screen"></div>
+
+<div id="cmdlog"></div>
+<div id="cmdline">
+  <span class="prompt">CIVDEX&gt;</span>
+  <input id="cmd" autocomplete="off" spellcheck="false">
+  <span id="cursor"></span>
+</div>
+</div>
+
+<script src="data.js"></script>
+<script>
+"use strict";
+/* ============================ state ============================ */
+const CATS = [
+  {key:"afford",    label:"AFFORDABILITY"},
+  {key:"economy",   label:"ECONOMY & JOBS"},
+  {key:"education", label:"EDUCATION"},
+  {key:"housing",   label:"HOUSING & COMMUTE"},
+  {key:"safety",    label:"SAFETY (STATE-LVL)"},
+  {key:"policy",    label:"POLICY MATCH"},
+];
+const DEFAULT_WEIGHTS = {afford:5, economy:5, education:5, housing:5, safety:5, policy:5};
+const PREF_DIMS = [
+  {key:"abortion",  label:"ABORTION LAW",        a:{id:"access",  lbl:"PREFER ACCESS"},     b:{id:"restrict",lbl:"PREFER RESTRICTION"}},
+  {key:"guns",      label:"GUN CARRY LAW",       a:{id:"strict",  lbl:"PREFER STRICT"},     b:{id:"permless",lbl:"PREFER PERMITLESS"}},
+  {key:"cannabis",  label:"CANNABIS LAW",        a:{id:"legal",   lbl:"PREFER LEGAL"},      b:{id:"illegal", lbl:"PREFER PROHIBITED"}},
+  {key:"sanctuary", label:"IMMIGR. ENFORCEMENT", a:{id:"sanct",   lbl:"PREFER SANCTUARY"},  b:{id:"enforce", lbl:"PREFER ENFORCEMENT"}},
+  {key:"lean",      label:"POLITICAL LEAN '24",  a:{id:"dem",     lbl:"PREFER DEM"},        b:{id:"rep",     lbl:"PREFER REP"}},
+  {key:"tax",       label:"STATE INCOME TAX",    a:{id:"lowtax",  lbl:"PREFER LOW TAX"},    b:{id:"hightax", lbl:"PREFER HIGH-SERVICE"}},
+  {key:"minwage",   label:"MINIMUM WAGE",        a:{id:"highmw",  lbl:"PREFER HIGH MIN WG"},b:{id:"lowmw",   lbl:"PREFER FEDERAL MIN"}},
+];
+const ABORTION_LBL = ["BANNED","BAN AT ~6 WEEKS","LIMIT 12-18 WEEKS","LEGAL W/ LIMITS","PROTECTED BY LAW"];
+const GUNS_LBL     = ["STRICT LICENSING","PERMIT (SHALL-ISSUE)","PERMITLESS CARRY"];
+const CANNABIS_LBL = ["ILLEGAL / CBD ONLY","MEDICAL ONLY","RECREATIONAL LEGAL"];
+const SANCT_LBL    = ["ANTI-SANCTUARY LAW","NO STATEWIDE POLICY","SANCTUARY-STYLE LAW"];
+
+let weights = load("civdex_weights", {...DEFAULT_WEIGHTS});
+let prefs   = load("civdex_prefs", {});
+let screenName = "rank";
+let sortKey = "lq", sortDir = -1, page = 0, query = "";
+let currentCity = null;
+const PAGESIZE = 50;
+
+function load(k, dflt){ try{ const v = JSON.parse(localStorage.getItem(k)); return v ?? dflt; }catch(e){ return dflt; } }
+function save(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+
+/* ============================ scoring ============================ */
+function clamp(v,a,b){ return Math.max(a, Math.min(b,v)); }
+
+function policyMatch(st){
+  const s = STATES[st];
+  const parts = [];
+  if (prefs.abortion === "access")   parts.push(s.abortion/4*100);
+  if (prefs.abortion === "restrict") parts.push((4-s.abortion)/4*100);
+  if (prefs.guns === "strict")       parts.push((2-s.guns)/2*100);
+  if (prefs.guns === "permless")     parts.push(s.guns/2*100);
+  if (prefs.cannabis === "legal")    parts.push(s.cannabis/2*100);
+  if (prefs.cannabis === "illegal")  parts.push((2-s.cannabis)/2*100);
+  if (prefs.sanctuary === "sanct")   parts.push(s.sanctuary/2*100);
+  if (prefs.sanctuary === "enforce") parts.push((2-s.sanctuary)/2*100);
+  if (prefs.lean === "rep")          parts.push(clamp(50 + s.margin24*1.5, 0, 100));
+  if (prefs.lean === "dem")          parts.push(clamp(50 - s.margin24*1.5, 0, 100));
+  if (prefs.tax === "lowtax")        parts.push(100 - s.tax/13.3*100);
+  if (prefs.tax === "hightax")       parts.push(s.tax/13.3*100);
+  if (prefs.minwage === "highmw")    parts.push((s.minwage-7.25)/(17.5-7.25)*100);
+  if (prefs.minwage === "lowmw")     parts.push(100 - (s.minwage-7.25)/(17.5-7.25)*100);
+  if (!parts.length) return null;
+  return parts.reduce((a,b)=>a+b,0)/parts.length;
+}
+
+function anyPrefs(){ return PREF_DIMS.some(d => prefs[d.key]); }
+
+function composite(c){
+  const pm = anyPrefs() ? policyMatch(c.st) : null;
+  let tw = 0, sum = 0;
+  for (const cat of CATS){
+    const w = weights[cat.key] || 0;
+    if (cat.key === "policy"){
+      if (pm === null || w === 0) continue;
+      sum += pm*w; tw += w;
+    } else {
+      sum += c.scores[cat.key]*w; tw += w;
+    }
+  }
+  return tw ? sum/tw : 0;
+}
+
+function ranked(){
+  const list = CITIES.map(c => ({...c, lq: composite(c)*10, pm: anyPrefs()?policyMatch(c.st):null}));
+  list.sort((a,b) => b.lq - a.lq);
+  list.forEach((c,i) => c.rank = i+1);
+  return list;
+}
+
+/* ============================ rendering helpers ============================ */
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+function fmt(n, opts={}){
+  if (n === null || n === undefined) return "N/A";
+  if (opts.money) return "$" + Math.round(n).toLocaleString("en-US");
+  if (opts.pct) return n.toFixed(1) + "%";
+  if (opts.dec) return n.toFixed(opts.dec);
+  return Math.round(n).toLocaleString("en-US");
+}
+function bar(v, width=20){
+  const filled = Math.round(clamp(v,0,100)/100*width);
+  return "█".repeat(filled) + "░".repeat(width-filled);
+}
+function scoreClass(v){ return v >= 66 ? "hi" : v >= 33 ? "" : "bad"; }
+
+const $screen = document.getElementById("screen");
+const $cmd = document.getElementById("cmd");
+const $cmdlog = document.getElementById("cmdlog");
+
+function logmsg(s){ $cmdlog.textContent = s; }
+
+function setScreen(name){
+  screenName = name;
+  document.querySelectorAll(".navitem[data-screen]").forEach(el =>
+    el.classList.toggle("active", el.dataset.screen === name));
+  render();
+}
+
+function render(){
+  document.getElementById("st-left").textContent = RELEASE.toUpperCase() + " // " + CITIES.length + " CITIES >= 50,000 POP";
+  document.getElementById("st-mid").textContent = "MODE: " + screenName.toUpperCase();
+  document.getElementById("st-right").textContent = new Date().toLocaleDateString("en-US") + " " +
+    new Date().toLocaleTimeString("en-US",{hour12:false});
+  const fn = {rank:renderRank, city:renderCity, weights:renderWeights,
+              prefs:renderPrefs, notes:renderNotes, help:renderHelp}[screenName];
+  fn();
+  $screen.scrollTop = 0;
+}
+
+/* ============================ screens ============================ */
+function renderRank(){
+  const list = ranked();
+  const q = query.trim().toUpperCase();
+  const filtered = q ? list.filter(c => (c.city+", "+c.st).toUpperCase().includes(q)) : list;
+  const cols = [
+    {k:"rank", lbl:"###"}, {k:"city", lbl:"CITY"}, {k:"st", lbl:"ST"},
+    {k:"pop", lbl:"POP", num:1},
+    {k:"s_afford", lbl:"AFD", num:1}, {k:"s_economy", lbl:"ECO", num:1},
+    {k:"s_education", lbl:"EDU", num:1}, {k:"s_housing", lbl:"HSG", num:1},
+    {k:"s_safety", lbl:"SAF", num:1}, {k:"pm", lbl:"POL", num:1},
+    {k:"lq", lbl:"LQ/1000", num:1},
+  ];
+  const get = (c,k) => k.startsWith("s_") ? c.scores[k.slice(2)] : c[k];
+  filtered.sort((a,b) => {
+    const av = get(a,sortKey), bv = get(b,sortKey);
+    if (av===null||av===undefined) return 1;
+    if (bv===null||bv===undefined) return -1;
+    return (av<bv?-1:av>bv?1:0) * sortDir * (sortKey==="city"||sortKey==="st"?-1:1);
+  });
+  const pages = Math.max(1, Math.ceil(filtered.length/PAGESIZE));
+  page = clamp(page, 0, pages-1);
+  const slice = filtered.slice(page*PAGESIZE, (page+1)*PAGESIZE);
+
+  let h = `<h2 class="screenhead">NATIONAL RANKINGS ${q?`— FILTER: "${esc(q)}" (${filtered.length} HITS)`:""}</h2>`;
+  h += `<div style="margin:4px 0 8px">FIND: <input class="field" id="searchbox" value="${esc(query)}" placeholder="CITY OR ST...">
+        <span class="dim">| CLICK COLUMN TO SORT | CLICK ROW FOR CITY FILE | PG ${page+1}/${pages}</span>
+        <span class="btn" id="pgprev">&lt; PREV</span> <span class="btn" id="pgnext">NEXT &gt;</span></div>`;
+  if (!anyPrefs()) h += `<div class="dim">NOTE: POL COLUMN INACTIVE — SET [4] POLICY PREFS TO SCORE POLICY MATCH AGAINST YOUR OWN PRIORITIES.</div>`;
+  h += "<table><tr>" + cols.map(c =>
+      `<th data-sort="${c.k}" ${c.num?'class="num"':""}>${c.lbl}${sortKey===c.k?(sortDir<0?" ▼":" ▲"):""}</th>`).join("") + "</tr>";
+  for (const c of slice){
+    h += `<tr class="row" data-geoid="${c.geoid}">
+      <td class="num dim">${c.rank}</td><td>${esc(c.city)}</td><td>${c.st}</td>
+      <td class="num dim">${fmt(c.pop)}</td>` +
+      ["afford","economy","education","housing","safety"].map(k =>
+        `<td class="num ${scoreClass(c.scores[k])}">${c.scores[k].toFixed(0)}</td>`).join("") +
+      `<td class="num">${c.pm===null?'<span class="faint">--</span>':`<span class="${scoreClass(c.pm)}">${c.pm.toFixed(0)}</span>`}</td>
+      <td class="num hi">${c.lq.toFixed(0)}</td></tr>`;
+  }
+  h += "</table>";
+  $screen.innerHTML = h;
+
+  const sb = document.getElementById("searchbox");
+  sb.addEventListener("input", e => { query = e.target.value; page = 0; renderRank();
+    document.getElementById("searchbox").focus();
+    const v = document.getElementById("searchbox"); v.setSelectionRange(v.value.length, v.value.length); });
+  document.getElementById("pgprev").onclick = () => { page--; renderRank(); };
+  document.getElementById("pgnext").onclick = () => { page++; renderRank(); };
+  $screen.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
+    const k = th.dataset.sort;
+    if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = -1; }
+    renderRank();
+  });
+  $screen.querySelectorAll("tr.row").forEach(tr => tr.onclick = () => showCity(tr.dataset.geoid));
+}
+
+function showCity(geoid){
+  currentCity = geoid;
+  setScreen("city");
+}
+
+function renderCity(){
+  const list = ranked();
+  const c = list.find(x => x.geoid === currentCity) || list[0];
+  currentCity = c.geoid;
+  const s = STATES[c.st];
+  const pm = c.pm;
+
+  let h = `<h2 class="screenhead">CITY FILE: ${esc(c.city.toUpperCase())}, ${c.st}
+     <span class="dim">— RANK #${c.rank} OF ${list.length}</span></h2>`;
+  h += `<div style="font-size:26px;margin:6px 0">LIVABILITY QUOTIENT: <span class="inv">${c.lq.toFixed(0)} / 1000</span></div>`;
+
+  h += `<div class="box"><span class="boxtitle">SCORE PANEL (PERCENTILE VS ALL ${list.length} CITIES)</span><pre>`;
+  for (const cat of CATS){
+    let v = cat.key === "policy" ? pm : c.scores[cat.key];
+    const lbl = cat.label.padEnd(20,"·");
+    if (v === null || v === undefined){ h += `${lbl} <span class="faint">[ NO PREFS SET — SEE [4] ]</span>\n`; continue; }
+    h += `${lbl} <span class="${scoreClass(v)}">[${bar(v,24)}] ${v.toFixed(1).padStart(5)}</span>  <span class="dim">W=${weights[cat.key]}</span>\n`;
+  }
+  h += `</pre></div>`;
+
+  h += `<div class="grid2">`;
+  h += `<div class="box"><span class="boxtitle">VITALS (ACS 2024 5-YR)</span><pre>`;
+  const rows = [
+    ["POPULATION", fmt(c.pop)], ["MEDIAN AGE", fmt(c.age,{dec:1})],
+    ["MEDIAN HH INCOME", fmt(c.income,{money:1})], ["MEDIAN INDIV INCOME", fmt(c.indinc,{money:1})],
+    ["MEDIAN GROSS RENT", fmt(c.rent,{money:1}) + "/MO"], ["MEDIAN HOME VALUE", fmt(c.homeval,{money:1})],
+    ["HOUSING+UTIL COST", fmt(c.hcost,{money:1}) + "/MO"], ["POVERTY RATE", fmt(c.pov,{pct:1})],
+    ["SNAP/FOOD STAMPS", fmt(c.snap,{pct:1})], ["UNEMPLOYMENT", fmt(c.unemp,{pct:1})],
+    ["UNIT VACANCY", fmt(c.vac,{pct:1})], ["OWNER-OCCUPIED", fmt(c.own,{pct:1})],
+    ["HS GRAD OR HIGHER", fmt(c.hs,{pct:1})], ["BACHELORS OR HIGHER", fmt(c.ba,{pct:1})],
+    ["MEAN COMMUTE", fmt(c.commute,{dec:1}) + " MIN"], ["GINI INEQUALITY IDX", fmt(c.gini,{dec:3})],
+  ];
+  for (const [k,v] of rows) h += `${k.padEnd(21,"·")} <span class="hi">${v}</span>\n`;
+  h += `</pre></div>`;
+
+  h += `<div class="box"><span class="boxtitle">STATE POLICY FILE: ${esc(s.name.toUpperCase())}</span><pre>`;
+  const prows = [
+    ["ABORTION", ABORTION_LBL[s.abortion]], ["GUN CARRY", GUNS_LBL[s.guns]],
+    ["CANNABIS", CANNABIS_LBL[s.cannabis]], ["IMMIGR. POLICY", SANCT_LBL[s.sanctuary]],
+    ["2024 PRES MARGIN", (s.margin24>0?"R +":"D +") + Math.abs(s.margin24).toFixed(1)],
+    ["TOP INCOME TAX", s.tax.toFixed(2) + "%"], ["MINIMUM WAGE", "$" + s.minwage.toFixed(2) + "/HR"],
+    ["VIOLENT CRIME*", fmt(s.viol) + " /100K (STATE)"], ["PROPERTY CRIME*", fmt(s.prop) + " /100K (STATE)"],
+  ];
+  for (const [k,v] of prows) h += `${k.padEnd(18,"·")} <span class="hi">${v}</span>\n`;
+  h += `</pre><div class="warn" style="font-size:15px">* CRIME = STATE-LEVEL ONLY (DOES NOT SEPARATE THIS CITY FROM ITS STATE) AND REFLECTS *REPORTED* OFFENSES, WHICH UNDERCOUNT. READ WITH SKEPTICISM — SEE [5] DATA NOTES &gt; "CRIME DATA INTEGRITY". POLICY DATA AS OF MID-2025; VERIFY BEFORE RELYING.</div></div>`;
+  h += `</div>`;
+
+  if (c.demo){
+    h += `<div class="box"><span class="boxtitle">DEMOGRAPHICS (CENSUS B03002 — SHARE + EST. HEAD COUNT)</span><pre>`;
+    const drows = [
+      ["WHITE (NON-HISP)", c.demo.white], ["HISPANIC/LATINO", c.demo.hisp],
+      ["BLACK", c.demo.black], ["ASIAN", c.demo.asian],
+      ["NATIVE AMERICAN", c.demo.native], ["PACIFIC ISLANDER", c.demo.pacific],
+      ["TWO OR MORE RACES", c.demo.multi],
+    ];
+    for (const [k,v] of drows){
+      const cnt = Math.round(c.pop * v / 100);
+      h += `${k.padEnd(19,"·")} <span class="dim">[${bar(v,18)}]</span> <span class="hi">${v.toFixed(1).padStart(5)}%</span>  <span class="dim">≈ ${cnt.toLocaleString("en-US").padStart(9)} ppl</span>\n`;
+    }
+    h += `</pre><div class="dim" style="font-size:15px">DATA NOTE: BLACK/ASIAN/NATIVE/PACIFIC/WHITE ARE SINGLE-RACE NON-HISPANIC; HISPANIC IS ANY RACE — CATEGORIES OVERLAP AND NEED NOT SUM TO 100%. HEAD COUNTS ARE ESTIMATED FROM CITY POP × SHARE. SHOWN AS INFORMATION FOR YOUR OWN COMMUNITY/RELOCATION RESEARCH; NOT AN INPUT TO THE LQ SCORE.</div></div>`;
+  }
+
+  if (anyPrefs()){
+    h += `<div class="box"><span class="boxtitle">POLICY MATCH BREAKDOWN (YOUR PREFS vs ${c.st} LAW)</span><pre>`;
+    for (const d of PREF_DIMS){
+      if (!prefs[d.key]) continue;
+      const single = {}; single[d.key] = prefs[d.key];
+      const old = prefs; prefs = single;
+      const v = policyMatch(c.st); prefs = old;
+      const choiceLbl = (prefs[d.key]===d.a.id?d.a.lbl:d.b.lbl);
+      h += `${d.label.padEnd(21,"·")} ${choiceLbl.padEnd(20)} <span class="${scoreClass(v)}">[${bar(v,16)}] ${v.toFixed(0).padStart(3)}</span>\n`;
+    }
+    h += `</pre></div>`;
+  }
+  h += `<span class="btn" id="backbtn">&lt; BACK TO RANKINGS</span>
+        <span class="btn" id="randbtn">RANDOM CITY</span>`;
+  $screen.innerHTML = h;
+  document.getElementById("backbtn").onclick = () => setScreen("rank");
+  document.getElementById("randbtn").onclick = () => showCity(CITIES[Math.floor(Math.random()*CITIES.length)].geoid);
+}
+
+function renderWeights(){
+  let h = `<h2 class="screenhead">CATEGORY WEIGHTS</h2>
+  <div class="dim">SET HOW MUCH EACH CATEGORY COUNTS IN THE COMPOSITE LQ (0-10). POLICY MATCH ONLY COUNTS ONCE PREFS ARE SET IN [4].</div><div class="box"><pre>`;
+  for (const cat of CATS){
+    const w = weights[cat.key];
+    h += `${cat.label.padEnd(20,"·")} <span class="btn wminus" data-k="${cat.key}">-</span> ` +
+         `<span class="hi">[${bar(w*10,20)}] ${String(w).padStart(2)}</span> ` +
+         `<span class="btn wplus" data-k="${cat.key}">+</span>\n`;
+  }
+  h += `</pre></div><span class="btn" id="wreset">RESET DEFAULTS</span>`;
+  $screen.innerHTML = h;
+  $screen.querySelectorAll(".wminus").forEach(b => b.onclick = () => { weights[b.dataset.k] = clamp(weights[b.dataset.k]-1,0,10); save("civdex_weights",weights); renderWeights(); });
+  $screen.querySelectorAll(".wplus").forEach(b => b.onclick = () => { weights[b.dataset.k] = clamp(weights[b.dataset.k]+1,0,10); save("civdex_weights",weights); renderWeights(); });
+  document.getElementById("wreset").onclick = () => { weights = {...DEFAULT_WEIGHTS}; save("civdex_weights",weights); renderWeights(); };
+}
+
+function renderPrefs(){
+  let h = `<h2 class="screenhead">POLICY PREFERENCES</h2>
+  <div class="dim" style="max-width:900px">THESE DIMENSIONS ARE VALUE JUDGMENTS, NOT QUALITY MEASURES — SO THE TERMINAL DOES NOT
+  PRESUME A "CORRECT" SIDE. DECLARE YOUR OWN PREFERENCE PER DIMENSION AND THE POLICY MATCH
+  SCORE RATES EACH CITY'S STATE LAW AGAINST <span class="hi">YOUR</span> PRIORITIES. LEAVE "NO PREF"
+  TO EXCLUDE A DIMENSION.</div>`;
+  for (const d of PREF_DIMS){
+    const cur = prefs[d.key] || null;
+    h += `<div class="prefrow"><span class="preflabel">${d.label}</span>`;
+    for (const opt of [d.a, {id:null,lbl:"NO PREF"}, d.b]){
+      h += `<span class="prefopt ${cur===opt.id?"sel":""}" data-k="${d.key}" data-v="${opt.id??""}">${opt.lbl}</span>`;
+    }
+    h += `</div>`;
+  }
+  h += `<div style="margin-top:10px"><span class="btn" id="prefclear">CLEAR ALL</span></div>`;
+  $screen.innerHTML = h;
+  $screen.querySelectorAll(".prefopt").forEach(b => b.onclick = () => {
+    const v = b.dataset.v || null;
+    if (v) prefs[b.dataset.k] = v; else delete prefs[b.dataset.k];
+    save("civdex_prefs", prefs); renderPrefs();
+  });
+  document.getElementById("prefclear").onclick = () => { prefs = {}; save("civdex_prefs", prefs); renderPrefs(); };
+}
+
+function renderNotes(){
+  $screen.innerHTML = `<h2 class="screenhead">DATA NOTES & METHODOLOGY</h2><div class="box"><pre style="white-space:pre-wrap">
+SOURCES
+  · CITY DATA: U.S. CENSUS BUREAU, ${esc(RELEASE.toUpperCase())} (VIA CENSUSREPORTER.ORG API).
+    EVERY U.S. PLACE WITH POPULATION >= 50,000 (${CITIES.length} CITIES, CDPs INCLUDED).
+  · STATE POLICY & POLITICS: HAND-CURATED TABLE, APPROXIMATE AS OF MID-2025.
+    LAWS CHANGE — VERIFY WITH PRIMARY SOURCES BEFORE ACTING ON THEM.
+  · CRIME: STATEWIDE APPROXIMATIONS OF FBI 2023 RATES. CITY-LEVEL CRIME VARIES
+    ENORMOUSLY WITHIN A STATE; TREAT THE SAFETY SCORE AS A COARSE PRIOR ONLY.
+
+CRIME DATA INTEGRITY  — READ OFFICIAL NUMBERS SKEPTICALLY
+  · UNDERCOUNT: PUBLISHED RATES COUNT ONLY *REPORTED* CRIME. NCVS VICTIMIZATION
+    SURVEYS CONSISTENTLY FIND ROUGHLY HALF OF VIOLENT CRIME AND ~2/3 OF
+    PROPERTY CRIME IS NEVER REPORTED TO POLICE. THE TRUE FLOOR IS HIGHER.
+  · COVERAGE GAPS: AGENCIES REPORT TO THE FBI VOLUNTARILY. THE 2021 SWITCH TO
+    NIBRS LEFT MANY LARGE DEPARTMENTS (INCL. LAPD, NYPD AT TIMES) MISSING OR
+    ESTIMATED FOR ONE OR MORE YEARS — NATIONAL TOTALS ARE PARTLY IMPUTED.
+  · RECLASSIFICATION: STATUTORY CHANGES MOVE OFFENSES BETWEEN CATEGORIES AND
+    CAN LOWER A HEADLINE RATE WITHOUT LESS CRIME OCCURRING. EXAMPLE: CALIF.
+    PROP 47 (2014) RECLASSIFIED MANY THEFTS/DRUG FELONIES AS MISDEMEANORS;
+    RAISED FELONY-THEFT THRESHOLDS LIKEWISE SHRINK "FELONY" COUNTS BY DEFINITION.
+  · CLEARANCE / DEFINITION DRIFT: HOW A DEPARTMENT CODES AN INCIDENT (E.G.
+    AGGRAVATED VS SIMPLE ASSAULT) AND WHETHER RESIDENTS BOTHER REPORTING BOTH
+    SHIFT OVER TIME, SO YEAR-OVER-YEAR "DROPS" CAN BE ARTIFACTS, NOT REALITY.
+  · BOTTOM LINE: USE THE SAFETY SCORE AS A DIRECTIONAL PRIOR, CROSS-CHECK WITH
+    LOCAL SOURCES, AND ASSUME OFFICIAL FIGURES UNDERSTATE. A CITY-LEVEL NIBRS
+    FEED (FBI CRIME DATA EXPLORER, FREE API KEY) WOULD REPLACE THE STATE PROXY
+    WITH PER-AGENCY COUNTS — THE REAL FIX, AVAILABLE ON REQUEST.
+
+SCORING
+  · EACH METRIC IS CONVERTED TO A PERCENTILE ACROSS ALL ${CITIES.length} CITIES (0-100).
+  · AFFORDABILITY    = RENT/INCOME, HOME VALUE/INCOME, HOUSING+UTILITY COST/INCOME (INVERTED)
+  · ECONOMY & JOBS   = MEDIAN HH + INDIVIDUAL INCOME, UNEMPLOYMENT (INV), POVERTY (INV)
+  · EDUCATION        = HS-OR-HIGHER %, BACHELORS-OR-HIGHER % (ADULTS 25+)
+  · HOUSING/COMMUTE  = VACANCY (INV), OWNER-OCCUPANCY, MEAN COMMUTE (INV)
+  · SAFETY           = STATE VIOLENT (60%) + PROPERTY (40%) CRIME PERCENTILE, INVERTED
+  · POLICY MATCH     = MEAN ALIGNMENT OF STATE LAW WITH THE PREFERENCES *YOU* SET IN [4]
+  · LQ/1000          = WEIGHTED MEAN OF ACTIVE CATEGORIES x 10, WEIGHTS FROM [3]
+
+LIMITATIONS
+  · SCHOOL DATA IS ADULT ATTAINMENT, NOT K-12 DISTRICT GRADUATION RATES.
+  · WELFARE ACCESS IS PROXIED BY SNAP RECEIPT (DISPLAYED, NOT SCORED).
+  · HOMELESSNESS, GROCERY PRICES (MILK/EGGS), CAR LEASES, COMMERCIAL VACANCY AND
+    CITY-LEVEL VOTER REGISTRATION HAVE NO RELIABLE FREE CITY-LEVEL DATASET AND
+    ARE NOT INCLUDED. RESIDENTIAL VACANCY AND STATE 2024 MARGIN ARE THE PROXIES.
+
+WHAT THIS TERMINAL DELIBERATELY DOES NOT DO
+  · RACIAL/ETHNIC COMPOSITION IS SHOWN ON EACH CITY FILE AS A CENSUS FACT SHEET
+    BUT IS NEVER SCORED, WEIGHTED, OR RANKED. DEMOGRAPHIC MAKEUP IS NOT A
+    MEASURE OF LIVABILITY, AND RATING PLACES BY RACE IS RACIAL STEERING —
+    THE PRACTICE FAIR-HOUSING LAW PROHIBITS. CITIZEN/NON-CITIZEN RATIOS ARE
+    LIKEWISE NOT SCORED.
+  · IT DOES NOT TREAT ANY POLITICAL IDEOLOGY AS INHERENTLY "SAFE" OR "DANGEROUS".
+    VALUE-LADEN LAWS (ABORTION, GUNS, CANNABIS, IMMIGRATION, TAXES) ARE SCORED
+    ONLY AGAINST PREFERENCES YOU EXPLICITLY DECLARE, AND CARRY ZERO WEIGHT
+    UNTIL YOU DO.
+</pre></div>`;
+}
+
+function renderHelp(){
+  $screen.innerHTML = `<h2 class="screenhead">OPERATOR MANUAL</h2><div class="box"><pre>
+KEYBOARD        1-6 ............ SWITCH SCREENS        T ....... GREEN/AMBER PHOSPHOR
+                PGUP/PGDN ...... RANKINGS PAGING       ESC ..... BACK TO RANKINGS
+
+COMMAND LINE    HELP ........... THIS SCREEN
+(TYPE BELOW)    CITY &lt;NAME&gt; .... OPEN A CITY FILE      e.g.  CITY TULSA
+                FIND &lt;TEXT&gt; .... FILTER RANKINGS       e.g.  FIND TX
+                RANK &lt;COL&gt; ..... SORT BY COLUMN        AFD ECO EDU HSG SAF POL LQ POP
+                TOP &lt;N&gt; ........ SHOW TOP N            e.g.  TOP 25
+                RANDOM ......... RANDOM CITY FILE
+                WEIGHTS / PREFS / NOTES ............... JUMP TO SCREEN
+                AMBER / GREEN .. PHOSPHOR COLOR
+                RESET .......... RESET WEIGHTS + PREFS
+
+THE LQ IS A WEIGHTED COMPOSITE — IT IS *YOUR* INDEX. TUNE [3] WEIGHTS AND
+[4] POLICY PREFS UNTIL THE RANKINGS REFLECT WHAT YOU ACTUALLY VALUE.
+</pre></div>`;
+}
+
+/* ============================ command line ============================ */
+function runCommand(raw){
+  const txt = raw.trim();
+  if (!txt) return;
+  const [cmd, ...rest] = txt.split(/\s+/);
+  const arg = rest.join(" ");
+  const C = cmd.toUpperCase();
+  const sortmap = {AFD:"s_afford",ECO:"s_economy",EDU:"s_education",HSG:"s_housing",
+                   SAF:"s_safety",POL:"pm",LQ:"lq",POP:"pop",CITY:"city",ST:"st"};
+  if (C === "HELP"){ setScreen("help"); }
+  else if (C === "NOTES"){ setScreen("notes"); }
+  else if (C === "WEIGHTS"){ setScreen("weights"); }
+  else if (C === "PREFS"){ setScreen("prefs"); }
+  else if (C === "AMBER"){ document.body.classList.add("amber"); save("civdex_theme","amber"); logmsg("PHOSPHOR: AMBER"); }
+  else if (C === "GREEN"){ document.body.classList.remove("amber"); save("civdex_theme","green"); logmsg("PHOSPHOR: GREEN"); }
+  else if (C === "RESET"){ weights = {...DEFAULT_WEIGHTS}; prefs = {}; save("civdex_weights",weights); save("civdex_prefs",prefs); logmsg("WEIGHTS AND PREFS RESET."); render(); }
+  else if (C === "RANDOM"){ showCity(CITIES[Math.floor(Math.random()*CITIES.length)].geoid); }
+  else if (C === "FIND"){ query = arg; page = 0; setScreen("rank"); }
+  else if (C === "TOP"){ query = ""; page = 0; sortKey = "lq"; sortDir = -1; setScreen("rank");
+    logmsg(`TOP ${arg||PAGESIZE} BY LQ DISPLAYED.`); }
+  else if (C === "RANK"){ const k = sortmap[arg.toUpperCase()];
+    if (k){ sortKey = k; sortDir = -1; page = 0; setScreen("rank"); logmsg("SORTED BY "+arg.toUpperCase()); }
+    else logmsg("UNKNOWN COLUMN. TRY: AFD ECO EDU HSG SAF POL LQ POP"); }
+  else if (C === "CITY"){
+    const q = arg.toUpperCase();
+    const hit = CITIES.find(c => c.city.toUpperCase() === q) ||
+                CITIES.find(c => (c.city+" "+c.st).toUpperCase().includes(q)) ||
+                CITIES.find(c => c.city.toUpperCase().includes(q));
+    if (hit) showCity(hit.geoid);
+    else logmsg(`NO CITY FILE MATCHES "${arg.toUpperCase()}".`);
+  }
+  else { logmsg(`SYNTAX ERROR: "${C}" — TYPE HELP.`); }
+}
+
+$cmd.addEventListener("keydown", e => {
+  if (e.key === "Enter"){ runCommand($cmd.value); $cmd.value = ""; }
+});
+
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" && e.target.id !== "cmd" ) return;
+  if (e.target.id === "cmd" && e.key.length === 1) return;
+  const map = {"1":"rank","2":"city","3":"weights","4":"prefs","5":"notes","6":"help"};
+  if (map[e.key] && e.target.id !== "cmd"){ setScreen(map[e.key]); }
+  if ((e.key === "t" || e.key === "T") && e.target.id !== "cmd"){ toggleTheme(); }
+  if (e.key === "Escape"){ setScreen("rank"); }
+  if (e.key === "PageDown" && screenName === "rank"){ page++; renderRank(); e.preventDefault(); }
+  if (e.key === "PageUp" && screenName === "rank"){ page--; renderRank(); e.preventDefault(); }
+});
+
+function toggleTheme(){
+  document.body.classList.toggle("amber");
+  save("civdex_theme", document.body.classList.contains("amber") ? "amber" : "green");
+}
+document.getElementById("themetoggle").onclick = toggleTheme;
+document.querySelectorAll(".navitem[data-screen]").forEach(el =>
+  el.onclick = () => setScreen(el.dataset.screen));
+
+/* ============================ boot ============================ */
+const BOOT_LINES = [
+  "CIVDEX-80 MUNICIPAL DATA TERMINAL  REV 4.2",
+  "(C) 1984 CIVIC SYSTEMS LABORATORY",
+  "",
+  "RAM TEST ............... 64K OK",
+  "PHOSPHOR ............... P1 GREEN",
+  "MODEM .................. 300 BAUD CARRIER DETECTED",
+  "DIALING CENSUS MAINFRAME ........ CONNECT",
+  "LOADING " + (typeof CITIES !== "undefined" ? CITIES.length : 0) + " MUNICIPAL RECORDS ........ DONE",
+  "LOADING 51 STATE POLICY FILES ........ DONE",
+  "",
+  "REMINDER: THE ONLY CORRECT WEIGHTS ARE YOUR OWN.",
+  "",
+  "PRESS ANY KEY OR CLICK TO CONTINUE_",
+];
+const $boot = document.getElementById("bootscreen");
+let bootIdx = 0, bootDone = false;
+function bootTick(){
+  if (bootDone) return;
+  if (bootIdx < BOOT_LINES.length){
+    $boot.textContent += BOOT_LINES[bootIdx++] + "\n";
+    setTimeout(bootTick, bootIdx < 4 ? 260 : 170);
+  }
+}
+function endBoot(){
+  if (bootDone) return;
+  bootDone = true;
+  $boot.classList.add("hidden");
+  $cmd.focus();
+}
+$boot.addEventListener("click", endBoot);
+document.addEventListener("keydown", function once(e){ if(!bootDone){ endBoot(); } }, {once:false});
+setTimeout(endBoot, 4200);
+
+/* ============================ init ============================ */
+if (load("civdex_theme","green") === "amber") document.body.classList.add("amber");
+setScreen("rank");
+bootTick();
+setInterval(() => {
+  document.getElementById("st-right").textContent =
+    new Date().toLocaleDateString("en-US") + " " + new Date().toLocaleTimeString("en-US",{hour12:false});
+}, 1000);
+</script>
+</body>
+</html>
